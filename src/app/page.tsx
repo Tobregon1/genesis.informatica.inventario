@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Session } from "@supabase/supabase-js";
 import { Cpu, Wrench, Loader2 } from "lucide-react";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { formatDisplayUsername } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
 import InventoryApp from "@/components/InventoryApp";
 
@@ -95,5 +96,5 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key`}
     return <LoginForm />;
   }
 
-  return <InventoryApp userEmail={session.user.email || "Administrador"} />;
+  return <InventoryApp userName={formatDisplayUsername(session.user)} />;
 }

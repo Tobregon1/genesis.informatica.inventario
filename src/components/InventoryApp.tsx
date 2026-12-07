@@ -18,6 +18,7 @@ import {
   Instagram,
   RefreshCw,
   Boxes,
+  Users,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -31,12 +32,13 @@ import { formatCurrency, calcMarginPercent } from "@/utils/format";
 import ProductModal from "./ProductModal";
 import StockAdjustModal from "./StockAdjustModal";
 import MovementsModal from "./MovementsModal";
+import UsersModal from "./UsersModal";
 
 interface InventoryAppProps {
-  userEmail: string;
+  userName: string;
 }
 
-export default function InventoryApp({ userEmail }: InventoryAppProps) {
+export default function InventoryApp({ userName }: InventoryAppProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -48,6 +50,7 @@ export default function InventoryApp({ userEmail }: InventoryAppProps) {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [adjustingProduct, setAdjustingProduct] = useState<Product | null>(null);
   const [isMovementsOpen, setIsMovementsOpen] = useState(false);
+  const [isUsersOpen, setIsUsersOpen] = useState(false);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -284,8 +287,15 @@ export default function InventoryApp({ userEmail }: InventoryAppProps) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden md:inline text-xs text-slate-400">
-              {userEmail}
+              {userName}
             </span>
+            <button
+              onClick={() => setIsUsersOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors"
+            >
+              <Users className="w-4 h-4 text-violet-400" />
+              <span className="hidden sm:inline">Usuarios</span>
+            </button>
             <button
               onClick={() => setIsMovementsOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors"
@@ -620,6 +630,11 @@ export default function InventoryApp({ userEmail }: InventoryAppProps) {
       <MovementsModal
         isOpen={isMovementsOpen}
         onClose={() => setIsMovementsOpen(false)}
+      />
+
+      <UsersModal
+        isOpen={isUsersOpen}
+        onClose={() => setIsUsersOpen(false)}
       />
     </div>
   );
