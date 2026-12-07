@@ -15,7 +15,6 @@ import {
   Upload,
   History,
   LogOut,
-  Instagram,
   RefreshCw,
   Boxes,
   Users,
@@ -713,64 +712,118 @@ export default function InventoryApp({
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="sm:hidden w-10 h-10 rounded-xl overflow-hidden border border-sky-500/30 bg-black shadow-md shadow-sky-500/10 shrink-0">
-              <img
-                src="/logo-icon.jpg"
-                alt="Génesis Informática"
-                className="w-full h-full object-cover select-none"
-              />
-            </div>
-            <div className="sm:hidden min-w-0">
-              <h1 className="text-base font-bold tracking-tight text-white leading-tight truncate">
+      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {/* Fila principal */}
+          <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="sm:hidden w-9 h-9 rounded-xl overflow-hidden border border-sky-500/30 bg-black shadow-md shadow-sky-500/10 shrink-0">
+                <img
+                  src="/logo-icon.jpg"
+                  alt="Génesis Informática"
+                  className="w-full h-full object-cover select-none"
+                />
+              </div>
+              <h1 className="sm:hidden text-sm font-bold tracking-tight text-white leading-tight truncate">
                 Génesis Informática
               </h1>
-              <a
-                href="https://instagram.com/_genesis.informatica"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300"
-              >
-                <Instagram className="w-3 h-3" />
-                @_genesis.informatica
-              </a>
+
+              <img
+                src="/logo-horizontal.jpg"
+                alt="Génesis Informática"
+                className="hidden sm:block h-11 w-auto object-contain mix-blend-screen select-none shrink-0"
+              />
             </div>
-            <img
-              src="/logo-horizontal.jpg"
-              alt="Génesis Informática"
-              className="hidden sm:block h-11 w-auto object-contain mix-blend-screen select-none shrink-0"
-            />
-            <span className="hidden xl:block h-5 w-px bg-slate-800 shrink-0" />
-            <a
-              href="https://instagram.com/_genesis.informatica"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden xl:inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 transition-colors shrink-0"
-            >
-              <Instagram className="w-3.5 h-3.5" />
-              @_genesis.informatica
-            </a>
+
+            {/* Acciones desktop / tablet */}
+            <div className="hidden sm:flex items-center gap-2 shrink-0">
+              <div className="hidden lg:flex items-center gap-1.5 mr-1 text-xs text-slate-400">
+                <span>{userName}</span>
+                {!isAdmin && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-300">
+                    Vendedor
+                  </span>
+                )}
+              </div>
+
+              {isAdmin && (
+                <button
+                  onClick={() => setIsPricingOpen(true)}
+                  title="Cotización USD y actualización masiva de precios"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition-colors whitespace-nowrap"
+                >
+                  <span className="text-[10px] font-bold tracking-wide text-emerald-400/80">
+                    USD
+                  </span>
+                  <span className="font-mono">
+                    {formatCurrency(config.cotizacion_usd)}
+                  </span>
+                </button>
+              )}
+
+              <button
+                onClick={() => setIsSalesOpen(true)}
+                title="Ventas y reporte de ganancias"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+              >
+                <Receipt className="w-4 h-4 text-emerald-400" />
+                <span className="hidden md:inline">Ventas</span>
+              </button>
+
+              <button
+                onClick={() => setIsMovementsOpen(true)}
+                title="Historial de movimientos de stock"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+              >
+                <History className="w-4 h-4 text-sky-400" />
+                <span className="hidden md:inline">Historial</span>
+              </button>
+
+              {isAdmin && (
+                <button
+                  onClick={() => setIsUsersOpen(true)}
+                  title="Gestión de usuarios y roles"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+                >
+                  <Users className="w-4 h-4 text-violet-400" />
+                  <span className="hidden md:inline">Usuarios</span>
+                </button>
+              )}
+
+              <button
+                onClick={handleSignOut}
+                title="Cerrar sesión"
+                className="p-2 rounded-xl bg-slate-900 hover:bg-red-500/15 border border-slate-800 hover:border-red-500/30 text-slate-400 hover:text-red-300 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Usuario + Salir en móvil */}
+            <div className="flex sm:hidden items-center gap-2 shrink-0">
+              <span className="text-[11px] text-slate-400 max-w-[90px] truncate">
+                {userName}
+              </span>
+              <button
+                onClick={handleSignOut}
+                title="Cerrar sesión"
+                className="p-2 rounded-xl bg-slate-900 hover:bg-red-500/15 border border-slate-800 hover:border-red-500/30 text-slate-400 hover:text-red-300 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="hidden lg:flex items-center gap-1.5 mr-1 text-xs text-slate-400">
-              <span>{userName}</span>
-              {!isAdmin && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-300">
-                  Vendedor
-                </span>
-              )}
-            </div>
-
+          {/* Barra de accesos rápidos exclusiva para celular */}
+          <div className="sm:hidden flex items-center gap-2 pb-2.5 pt-1 border-t border-slate-800/60 overflow-x-auto">
             {isAdmin && (
               <button
                 onClick={() => setIsPricingOpen(true)}
-                title="Cotización USD y actualización masiva de precios"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 active:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 whitespace-nowrap shrink-0"
               >
-                <DollarSign className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-bold text-emerald-400/80">
+                  USD
+                </span>
                 <span className="font-mono">
                   {formatCurrency(config.cotizacion_usd)}
                 </span>
@@ -779,40 +832,29 @@ export default function InventoryApp({
 
             <button
               onClick={() => setIsSalesOpen(true)}
-              title="Ventas y reporte de ganancias"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
             >
-              <Receipt className="w-4 h-4 text-emerald-400" />
-              <span className="hidden md:inline">Ventas</span>
+              <Receipt className="w-3.5 h-3.5 text-emerald-400" />
+              Ventas
             </button>
 
             <button
               onClick={() => setIsMovementsOpen(true)}
-              title="Historial de movimientos de stock"
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
             >
-              <History className="w-4 h-4 text-sky-400" />
-              <span className="hidden md:inline">Historial</span>
+              <History className="w-3.5 h-3.5 text-sky-400" />
+              Historial
             </button>
 
             {isAdmin && (
               <button
                 onClick={() => setIsUsersOpen(true)}
-                title="Gestión de usuarios y roles"
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
               >
-                <Users className="w-4 h-4 text-violet-400" />
-                <span className="hidden md:inline">Usuarios</span>
+                <Users className="w-3.5 h-3.5 text-violet-400" />
+                Usuarios
               </button>
             )}
-
-            <button
-              onClick={handleSignOut}
-              title="Cerrar sesión"
-              className="p-2 rounded-xl bg-slate-900 hover:bg-red-500/15 border border-slate-800 hover:border-red-500/30 text-slate-400 hover:text-red-300 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -1030,6 +1072,9 @@ export default function InventoryApp({
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
+                id="inventory-search"
+                name="inventory-search"
+                aria-label="Buscar productos"
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -1057,6 +1102,9 @@ export default function InventoryApp({
             </div>
 
             <select
+              id="filter-category"
+              name="filter-category"
+              aria-label="Filtrar por categoría"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-sky-500"
@@ -1070,6 +1118,9 @@ export default function InventoryApp({
             </select>
 
             <select
+              id="filter-condition"
+              name="filter-condition"
+              aria-label="Filtrar por estado"
               value={conditionFilter}
               onChange={(e) => setConditionFilter(e.target.value)}
               className="px-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-sky-500"
@@ -1083,6 +1134,9 @@ export default function InventoryApp({
             </select>
 
             <select
+              id="filter-stock"
+              name="filter-stock"
+              aria-label="Filtrar por nivel de stock"
               value={stockFilter}
               onChange={(e) =>
                 setStockFilter(e.target.value as "all" | "low" | "out")

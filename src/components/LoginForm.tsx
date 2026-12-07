@@ -177,12 +177,17 @@ export default function LoginForm() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="setup-username"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Nombre de usuario
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="setup-username"
+                  name="username"
                   type="text"
                   required
                   autoComplete="username"
@@ -195,12 +200,17 @@ export default function LoginForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="setup-password"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Contraseña
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="setup-password"
+                  name="password"
                   type="password"
                   required
                   minLength={6}
@@ -214,12 +224,17 @@ export default function LoginForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="setup-confirm-password"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Confirmar contraseña
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="setup-confirm-password"
+                  name="confirm-password"
                   type="password"
                   required
                   minLength={6}
@@ -257,12 +272,17 @@ export default function LoginForm() {
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="login-username"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Nombre de usuario
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-username"
+                  name="username"
                   type="text"
                   required
                   autoComplete="username"
@@ -275,12 +295,17 @@ export default function LoginForm() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
                 Contraseña
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-password"
+                  name="password"
                   type="password"
                   required
                   autoComplete="current-password"
