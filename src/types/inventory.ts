@@ -1,4 +1,23 @@
 export type ProductCondition = "Nuevo" | "Usado" | "Reacondicionado";
+export type ProductCurrency = "ARS" | "USD";
+export type UserRole = "admin" | "vendedor";
+
+export type PaymentMethod =
+  | "Efectivo"
+  | "Transferencia"
+  | "Tarjeta Débito"
+  | "Tarjeta Crédito"
+  | "USD / Dólar"
+  | "Otro";
+
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  "Efectivo",
+  "Transferencia",
+  "Tarjeta Débito",
+  "Tarjeta Crédito",
+  "USD / Dólar",
+  "Otro",
+];
 
 export interface Product {
   id: string;
@@ -9,8 +28,11 @@ export interface Product {
   estado: ProductCondition;
   stock: number;
   stock_minimo: number;
+  moneda?: ProductCurrency | null;
   precio_costo: number;
   precio_venta: number;
+  precio_costo_usd?: number | null;
+  precio_venta_usd?: number | null;
   proveedor: string | null;
   ubicacion: string | null;
   notas: string | null;
@@ -32,11 +54,46 @@ export interface StockMovement {
   stock_anterior: number;
   stock_nuevo: number;
   motivo: string | null;
+  usuario?: string | null;
   created_at: string;
   productos?: {
     nombre: string;
     sku: string | null;
   } | null;
+}
+
+export interface StoreConfig {
+  id: number;
+  cotizacion_usd: number;
+  margen_default: number;
+  updated_by?: string | null;
+  updated_at?: string;
+}
+
+export interface Sale {
+  id: string;
+  producto_id: string | null;
+  producto_nombre: string;
+  producto_sku: string | null;
+  cantidad: number;
+  precio_costo_unitario: number;
+  precio_venta_unitario: number;
+  total_venta: number;
+  ganancia_neta: number;
+  medio_pago: PaymentMethod;
+  cliente: string | null;
+  notas: string | null;
+  usuario: string | null;
+  created_at: string;
+}
+
+export interface SaleInput {
+  product: Product;
+  cantidad: number;
+  precio_venta_unitario: number;
+  medio_pago: PaymentMethod;
+  cliente: string;
+  notas: string;
 }
 
 export const CATEGORIES = [
@@ -54,4 +111,21 @@ export const CATEGORIES = [
   "Otros",
 ] as const;
 
-export const CONDITIONS: ProductCondition[] = ["Nuevo", "Usado", "Reacondicionado"];
+export const CONDITIONS: ProductCondition[] = [
+  "Nuevo",
+  "Usado",
+  "Reacondicionado",
+];
+
+export interface DollarQuote {
+  compra: number | null;
+  venta: number | null;
+  fechaActualizacion: string | null;
+}
+
+export interface LiveDollarRates {
+  oficial: DollarQuote | null;
+  blue: DollarQuote | null;
+  fetchedAt: string;
+  source: "dolarapi" | "bluelytics";
+}

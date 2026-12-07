@@ -101,6 +101,9 @@ export async function POST(request: NextRequest) {
     email: internalEmail,
     password,
     email_confirm: true,
+    app_metadata: {
+      role: "admin",
+    },
     user_metadata: {
       username,
       role: "admin",

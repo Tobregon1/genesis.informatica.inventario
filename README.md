@@ -9,12 +9,12 @@ Software web de control de inventario, precios, márgenes y movimientos de stock
 
 ## Funcionalidades incluidas
 - Login privado solo con **nombre de usuario y contraseña** (sin pedir correo electrónico) respaldado por Supabase Auth.
-- Creación y eliminación de usuarios directamente desde el panel (**Usuarios**), con creación guiada del primer usuario administrador.
-- Alta, edición y eliminación de productos (SKU, marca, categoría, estado Nuevo/Usado/Reacondicionado, costo, precio de venta, margen automático, proveedor, ubicación y notas).
-- Movimientos rápidos de stock (**Entrada**, **Salida/Venta** y **Ajuste exacto**) con registro automático en el historial.
-- Dashboard con métricas en tiempo real (productos, unidades, capital en costo, valor de venta y alertas de stock bajo).
-- Búsqueda instantánea y filtros por categoría, estado y nivel de stock.
-- Exportación del inventario filtrado a **CSV** (compatible con Excel).
+- **Roles y auditoría por usuario:** perfiles **Administrador** (acceso total) y **Vendedor** (sin ver costos, ganancias ni eliminar productos/usuarios), con registro de quién realiza cada venta y movimiento.
+- **Precios en ARS y USD + ajuste masivo:** cotización configurable del dólar con recálculo automático y actualización masiva por categoría, porcentaje o margen.
+- **Módulo de Ventas y Ganancias reales:** venta rápida desde cada producto con medio de pago, cliente, reportes por período (hoy, 7 días, mes, todo), anulación con devolución de stock y exportación CSV.
+- **Fotos de productos y compartido WhatsApp/IG:** subida de imágenes optimizadas a Supabase Storage y botón para copiar o enviar ficha por WhatsApp/Instagram.
+- **Escáner de código de barras e importación CSV/Excel:** búsqueda y carga de SKU con la cámara del celular/PC, más importación y exportación masiva en CSV.
+- Dashboard con métricas en tiempo real, filtros instantáneos e historial de movimientos de stock.
 
 ---
 

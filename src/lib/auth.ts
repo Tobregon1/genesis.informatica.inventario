@@ -1,3 +1,5 @@
+import { UserRole } from "@/types/inventory";
+
 export const INTERNAL_AUTH_DOMAIN = "genesis.app";
 
 export function normalizeUsername(raw: string): string {
@@ -69,4 +71,25 @@ export function formatDisplayUsername(
   }
 
   return email || "Administrador";
+}
+
+export function getUserRole(
+  user:
+    | {
+        app_metadata?: Record<string, unknown> | null;
+        user_metadata?: Record<string, unknown> | null;
+      }
+    | null
+    | undefined
+): UserRole {
+  const appRole = user?.app_metadata?.role;
+  if (appRole === "vendedor" || appRole === "admin") {
+    return appRole;
+  }
+  const metaRole = user?.user_metadata?.role;
+  if (metaRole === "vendedor" || metaRole === "admin") {
+    return metaRole;
+  }
+  // Cuentas previas sin rol explícito mantienen acceso de administrador
+  return "admin";
 }

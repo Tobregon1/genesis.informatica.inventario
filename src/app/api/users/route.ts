@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabaseAdmin";
 import {
   formatDisplayUsername,
+  getUserRole,
   normalizeUsername,
   usernameToInternalEmail,
   validatePassword,
   validateUsername,
 } from "@/lib/auth";
+import { UserRole } from "@/types/inventory";
 
 export const dynamic = "force-dynamic";
 
-async function authenticateRequest(request: NextRequest) {
+async function authenticateAdmin(request: NextRequest) {
   const adminClient = getSupabaseAdminClient();
   if (!adminClient) {
     return {
@@ -49,11 +51,20 @@ async function authenticateRequest(request: NextRequest) {
     };
   }
 
+  if (getUserRole(data.user) !== "admin") {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Solo los administradores pueden gestionar usuarios." },
+        { status: 403 }
+      ),
+    };
+  }
+
   return { adminClient, currentUser: data.user };
 }
 
 export async function GET(request: NextRequest) {
-  const auth = await authenticateRequest(request);
+  const auth = await authenticateAdmin(request);
   if ("errorResponse" in auth) {
     return auth.errorResponse;
   }
@@ -79,6 +90,7 @@ export async function GET(request: NextRequest) {
     .map((u) => ({
       id: u.id,
       username: formatDisplayUsername(u),
+      role: getUserRole(u),
       created_at: u.created_at,
       last_sign_in_at: u.last_sign_in_at ?? null,
       is_current: u.id === currentUser.id,
@@ -88,12 +100,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateRequest(request);
+  const auth = await authenticateAdmin(request);
   if ("errorResponse" in auth) {
     return auth.errorResponse;
   }
 
-  let body: { username?: unknown; password?: unknown };
+  let body: { username?: unknown; password?: unknown; role?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -105,6 +117,7 @@ export async function POST(request: NextRequest) {
 
   const rawUsername = typeof body.username === "string" ? body.username : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const role: UserRole = body.role === "vendedor" ? "vendedor" : "admin";
 
   const usernameError = validateUsername(rawUsername);
   if (usernameError) {
@@ -123,14 +136,22 @@ export async function POST(request: NextRequest) {
     email: internalEmail,
     password,
     email_confirm: true,
+    app_metadata: {
+      role,
+    },
     user_metadata: {
       username,
+      role,
     },
   });
 
   if (error) {
     const msg = error.message.toLowerCase();
-    if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
+    if (
+      msg.includes("already") ||
+      msg.includes("registered") ||
+      msg.includes("exists")
+    ) {
       return NextResponse.json(
         { error: "Ese nombre de usuario ya existe. Elegí otro." },
         { status: 409 }
@@ -147,6 +168,7 @@ export async function POST(request: NextRequest) {
       user: {
         id: data.user.id,
         username: formatDisplayUsername(data.user),
+        role: getUserRole(data.user),
         created_at: data.user.created_at,
         last_sign_in_at: data.user.last_sign_in_at ?? null,
         is_current: false,
@@ -156,8 +178,83 @@ export async function POST(request: NextRequest) {
   );
 }
 
+export async function PATCH(request: NextRequest) {
+  const auth = await authenticateAdmin(request);
+  if ("errorResponse" in auth) {
+    return auth.errorResponse;
+  }
+
+  let body: { id?: unknown; role?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Solicitud inválida." },
+      { status: 400 }
+    );
+  }
+
+  const targetId = typeof body.id === "string" ? body.id : "";
+  const nextRole: UserRole = body.role === "vendedor" ? "vendedor" : "admin";
+
+  if (!targetId) {
+    return NextResponse.json(
+      { error: "Falta indicar el usuario a actualizar." },
+      { status: 400 }
+    );
+  }
+
+  if (targetId === auth.currentUser.id) {
+    return NextResponse.json(
+      { error: "No podés cambiar tu propio rol mientras estás conectado." },
+      { status: 400 }
+    );
+  }
+
+  const { data: existingData, error: getErr } =
+    await auth.adminClient.auth.admin.getUserById(targetId);
+  if (getErr || !existingData.user) {
+    return NextResponse.json(
+      { error: "Usuario no encontrado." },
+      { status: 404 }
+    );
+  }
+
+  const { data, error } = await auth.adminClient.auth.admin.updateUserById(
+    targetId,
+    {
+      app_metadata: {
+        ...(existingData.user.app_metadata || {}),
+        role: nextRole,
+      },
+      user_metadata: {
+        ...(existingData.user.user_metadata || {}),
+        role: nextRole,
+      },
+    }
+  );
+
+  if (error) {
+    return NextResponse.json(
+      { error: "No se pudo actualizar el rol: " + error.message },
+      { status: 400 }
+    );
+  }
+
+  return NextResponse.json({
+    user: {
+      id: data.user.id,
+      username: formatDisplayUsername(data.user),
+      role: getUserRole(data.user),
+      created_at: data.user.created_at,
+      last_sign_in_at: data.user.last_sign_in_at ?? null,
+      is_current: false,
+    },
+  });
+}
+
 export async function DELETE(request: NextRequest) {
-  const auth = await authenticateRequest(request);
+  const auth = await authenticateAdmin(request);
   if ("errorResponse" in auth) {
     return auth.errorResponse;
   }
@@ -183,7 +280,9 @@ export async function DELETE(request: NextRequest) {
 
   if (targetId === auth.currentUser.id) {
     return NextResponse.json(
-      { error: "No podés eliminar tu propio usuario mientras estás conectado." },
+      {
+        error: "No podés eliminar tu propio usuario mientras estás conectado.",
+      },
       { status: 400 }
     );
   }

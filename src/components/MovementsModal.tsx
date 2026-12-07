@@ -105,6 +105,11 @@ export default function MovementsModal({ isOpen, onClose }: MovementsModalProps)
                       </p>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {m.motivo || "Sin motivo especificado"}
+                        {m.usuario && (
+                          <span className="ml-2 text-sky-400/90">
+                            • Por: {m.usuario}
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>

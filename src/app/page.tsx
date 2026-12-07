@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Session } from "@supabase/supabase-js";
 import { Wrench, Loader2 } from "lucide-react";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { formatDisplayUsername } from "@/lib/auth";
+import { formatDisplayUsername, getUserRole } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
 import InventoryApp from "@/components/InventoryApp";
 
@@ -102,5 +102,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key`}
     return <LoginForm />;
   }
 
-  return <InventoryApp userName={formatDisplayUsername(session.user)} />;
+  return (
+    <InventoryApp
+      userName={formatDisplayUsername(session.user)}
+      userRole={getUserRole(session.user)}
+    />
+  );
 }
