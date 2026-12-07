@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Session } from "@supabase/supabase-js";
-import { Cpu, Wrench, Loader2 } from "lucide-react";
+import { Wrench, Loader2 } from "lucide-react";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { formatDisplayUsername } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
@@ -82,10 +82,16 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=tu-anon-key`}
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-3">
-        <Cpu className="w-8 h-8 text-sky-400" />
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-400 gap-4">
+        <div className="w-20 h-20 rounded-2xl overflow-hidden border border-sky-500/30 bg-black shadow-xl shadow-sky-500/15">
+          <img
+            src="/logo-icon.jpg"
+            alt="Génesis Informática"
+            className="w-full h-full object-cover select-none"
+          />
+        </div>
         <div className="flex items-center gap-2 text-sm">
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
           Iniciando Génesis Informática...
         </div>
       </div>

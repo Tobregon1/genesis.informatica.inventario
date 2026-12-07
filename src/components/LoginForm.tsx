@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  Cpu,
   Lock,
   User,
   Loader2,
@@ -135,13 +134,13 @@ export default function LoginForm() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
       <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl p-8">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center mb-4">
-            <Cpu className="w-7 h-7 text-sky-400" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Génesis Informática
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <img
+            src="/logo-horizontal.jpg"
+            alt="Génesis Informática"
+            className="w-full max-w-[270px] h-auto object-contain mix-blend-screen select-none mb-2"
+          />
+          <h1 className="sr-only">Génesis Informática</h1>
+          <p className="text-sm text-slate-400">
             Panel de Gestión de Inventario
           </p>
           <a

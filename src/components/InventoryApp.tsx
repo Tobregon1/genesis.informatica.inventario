@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
-  Cpu,
   Plus,
   Search,
   Package,
@@ -41,6 +40,7 @@ interface InventoryAppProps {
 export default function InventoryApp({ userName }: InventoryAppProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Todas");
   const [conditionFilter, setConditionFilter] = useState("Todos");
@@ -54,13 +54,20 @@ export default function InventoryApp({ userName }: InventoryAppProps) {
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from("productos")
       .select("*")
       .order("updated_at", { ascending: false });
 
-    if (!error && data) {
+    if (error) {
+      setLoadError(
+        error.code === "42501"
+          ? "Permiso denegado en Supabase (42501). Ejecutá los permisos GRANT de supabase/schema.sql en el SQL Editor de Supabase."
+          : `Error al cargar el inventario: ${error.message}`
+      );
+    } else if (data) {
       setProducts(data as Product[]);
     }
     setLoading(false);
@@ -165,7 +172,9 @@ export default function InventoryApp({ userName }: InventoryAppProps) {
       .from("productos")
       .delete()
       .eq("id", product.id);
-    if (!error) {
+    if (error) {
+      setLoadError(`No se pudo eliminar el producto: ${error.message}`);
+    } else {
       setProducts((prev) => prev.filter((p) => p.id !== product.id));
     }
   };
@@ -265,24 +274,43 @@ export default function InventoryApp({ userName }: InventoryAppProps) {
       {/* Header */}
       <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0">
-              <Cpu className="w-5 h-5 text-sky-400" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="sm:hidden w-10 h-10 rounded-xl overflow-hidden border border-sky-500/30 bg-black shadow-md shadow-sky-500/10 shrink-0">
+              <img
+                src="/logo-icon.jpg"
+                alt="Génesis Informática"
+                className="w-full h-full object-cover select-none"
+              />
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            <div className="sm:hidden min-w-0">
+              <h1 className="text-base font-bold tracking-tight text-white leading-tight truncate">
                 Génesis Informática
               </h1>
               <a
                 href="https://instagram.com/_genesis.informatica"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300"
+                className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:text-sky-300"
               >
                 <Instagram className="w-3 h-3" />
                 @_genesis.informatica
               </a>
             </div>
+            <img
+              src="/logo-horizontal.jpg"
+              alt="Génesis Informática"
+              className="hidden sm:block h-11 w-auto object-contain mix-blend-screen select-none shrink-0"
+            />
+            <span className="hidden lg:block h-5 w-px bg-slate-800 shrink-0" />
+            <a
+              href="https://instagram.com/_genesis.informatica"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden lg:inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 transition-colors shrink-0"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+              @_genesis.informatica
+            </a>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -322,6 +350,22 @@ export default function InventoryApp({ userName }: InventoryAppProps) {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {loadError && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-200 text-sm">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              onClick={fetchProducts}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-xs font-medium text-red-100 transition-colors shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {/* KPI Cards */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800">

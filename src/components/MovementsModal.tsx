@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, History, ArrowDownCircle, ArrowUpCircle, Sliders, Loader2 } from "lucide-react";
+import { X, History, ArrowDownCircle, ArrowUpCircle, Sliders, Loader2, AlertCircle } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import { StockMovement } from "@/types/inventory";
 import { formatDateTime } from "@/utils/format";
@@ -14,19 +14,29 @@ interface MovementsModalProps {
 export default function MovementsModal({ isOpen, onClose }: MovementsModalProps) {
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     const load = async () => {
       setLoading(true);
+      setError(null);
       const supabase = getSupabaseClient();
-      const { data } = await supabase
+      const { data, error: fetchError } = await supabase
         .from("movimientos_stock")
         .select("*, productos(nombre, sku)")
         .order("created_at", { ascending: false })
         .limit(60);
 
-      setMovements((data as StockMovement[]) || []);
+      if (fetchError) {
+        setError(
+          fetchError.code === "42501"
+            ? "Permiso denegado en Supabase (42501). Ejecutá los permisos GRANT de supabase/schema.sql en el SQL Editor."
+            : `No se pudo cargar el historial: ${fetchError.message}`
+        );
+      } else {
+        setMovements((data as StockMovement[]) || []);
+      }
       setLoading(false);
     };
     load();
@@ -57,6 +67,11 @@ export default function MovementsModal({ isOpen, onClose }: MovementsModalProps)
             <div className="flex items-center justify-center py-12 text-slate-400 gap-2">
               <Loader2 className="w-5 h-5 animate-spin" />
               Cargando historial...
+            </div>
+          ) : error ? (
+            <div className="flex items-start gap-2.5 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-200 text-sm">
+              <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           ) : movements.length === 0 ? (
             <p className="text-center py-12 text-sm text-slate-400">

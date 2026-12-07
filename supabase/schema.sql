@@ -77,3 +77,8 @@ CREATE POLICY "Usuarios autenticados gestionan movimientos"
   TO authenticated
   USING (true)
   WITH CHECK (true);
+
+-- 6. Permisos explícitos de tabla para usuarios autenticados y service_role
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.productos TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.movimientos_stock TO authenticated, service_role;
