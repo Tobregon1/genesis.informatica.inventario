@@ -14,7 +14,11 @@ Software web de control de inventario, precios, márgenes y movimientos de stock
 - **Módulo de Ventas y Ganancias reales:** venta rápida desde cada producto con medio de pago, cliente, reportes por período (hoy, 7 días, mes, todo), anulación con devolución de stock y exportación CSV.
 - **Fotos de productos y compartido WhatsApp/IG:** subida de imágenes optimizadas a Supabase Storage y botón para copiar o enviar ficha por WhatsApp/Instagram.
 - **Escáner de código de barras e importación CSV/Excel:** búsqueda y carga de SKU con la cámara del celular/PC, más importación y exportación masiva en CSV.
-- Dashboard con métricas en tiempo real, filtros instantáneos e historial de movimientos de stock.
+- **Carrito multi-producto y comprobantes/presupuestos con logo:** ventas combinadas con descuento/recargo global, impresión o guardado en PDF y envío por WhatsApp.
+- **Catálogo público online (`/catalogo`):** tienda pública sin login ni costos, conectada a tu stock en tiempo real y con botón de consulta directo a tu WhatsApp.
+- **Módulo de Servicio Técnico / Taller:** órdenes de reparación con seguimiento de estado, repuestos descontados del stock, recibo imprimible y aviso por WhatsApp al cliente.
+- **Caja, Gastos y Reposición por proveedor:** registro de gastos operativos, resultado neto real (Ganancia Ventas + Taller − Gastos) y pedidos de reposición agrupados por proveedor.
+- **Visor en vivo Dólar Oficial / Blue** y vista de tarjetas optimizada para celular.
 
 ---
 

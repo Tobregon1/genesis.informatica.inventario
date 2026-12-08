@@ -10,6 +10,10 @@ import {
   CheckCircle2,
   AlertCircle,
   TrendingUp,
+  Store,
+  Copy,
+  Check,
+  ExternalLink,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -46,9 +50,13 @@ interface PricingModalProps {
     roundStep: number
   ) => Promise<number>;
   onBulkUpdatePrices: (updates: BulkPriceUpdateItem[]) => Promise<void>;
+  onUpdateStoreSettings?: (settings: {
+    whatsapp_numero: string | null;
+    catalogo_publico: boolean;
+  }) => Promise<void>;
 }
 
-type ActiveTab = "usd" | "bulk";
+type ActiveTab = "usd" | "bulk" | "store";
 type BulkMode = "percent_sale" | "percent_both" | "margin_over_cost";
 
 export default function PricingModal({
@@ -59,8 +67,18 @@ export default function PricingModal({
   products,
   onUpdateConfig,
   onBulkUpdatePrices,
+  onUpdateStoreSettings,
 }: PricingModalProps) {
   const [tab, setTab] = useState<ActiveTab>("usd");
+
+  // Store / Catalog Tab State
+  const [whatsappNumber, setWhatsappNumber] = useState(
+    config.whatsapp_numero || ""
+  );
+  const [catalogEnabled, setCatalogEnabled] = useState(
+    config.catalogo_publico !== false
+  );
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // USD Tab State
   const [usdRate, setUsdRate] = useState<number>(config.cotizacion_usd || 1200);
@@ -87,6 +105,8 @@ export default function PricingModal({
     if (!isOpen) return;
     setUsdRate(Number(config.cotizacion_usd) || 1200);
     setDefaultMargin(Number(config.margen_default) || 35);
+    setWhatsappNumber(config.whatsapp_numero || "");
+    setCatalogEnabled(config.catalogo_publico !== false);
     setError(null);
     setSuccess(null);
   }, [isOpen, config]);
@@ -255,6 +275,42 @@ export default function PricingModal({
     }
   };
 
+  const handleSaveStoreSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateStoreSettings) return;
+    setSaving(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await onUpdateStoreSettings({
+        whatsapp_numero: whatsappNumber.replace(/\D/g, "") || null,
+        catalogo_publico: catalogEnabled,
+      });
+      setSuccess("Configuración del catálogo público y WhatsApp guardada.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar la configuración."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const catalogUrl =
+    typeof window !== "undefined" ? `${window.location.origin}/catalogo` : "/catalogo";
+
+  const handleCopyCatalogUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(catalogUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
       <div className="w-full max-w-2xl max-h-[88vh] flex flex-col bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl">
@@ -305,8 +361,26 @@ export default function PricingModal({
             }`}
           >
             <Percent className="w-3.5 h-3.5" />
-            Ajuste Masivo de Precios
+            Ajuste Masivo
           </button>
+          {onUpdateStoreSettings && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab("store");
+                setError(null);
+                setSuccess(null);
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
+                tab === "store"
+                  ? "border-violet-400 text-violet-300"
+                  : "border-transparent text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              Catálogo Público
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -324,7 +398,7 @@ export default function PricingModal({
             </div>
           )}
 
-          {tab === "usd" ? (
+          {tab === "usd" && (
             <form onSubmit={handleSaveUsd} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -487,7 +561,8 @@ export default function PricingModal({
                 </button>
               </div>
             </form>
-          ) : (
+          )}
+          {tab === "bulk" && (
             <form onSubmit={handleApplyBulk} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -683,6 +758,98 @@ export default function PricingModal({
                     <TrendingUp className="w-4 h-4" />
                   )}
                   Aplicar a {bulkComputed.length} producto(s)
+                </button>
+              </div>
+            </form>
+          )}
+          {tab === "store" && onUpdateStoreSettings && (
+            <form onSubmit={handleSaveStoreSettings} className="space-y-4">
+              <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
+                <p className="text-xs font-medium text-slate-300">
+                  Link público para tu bio de Instagram (@_genesis.informatica)
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="flex-1 min-w-0 truncate px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-sky-300">
+                    {catalogUrl}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyCatalogUrl}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white"
+                  >
+                    {copiedLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        Copiado
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-sky-400" />
+                        Copiar
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href="/catalogo"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-xs font-medium text-violet-200"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Abrir
+                  </a>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Muestra solo productos activos con stock mayor a 0 y precios
+                  de venta. Nunca expone costos ni proveedores.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  Número de WhatsApp del negocio (con código de país, sin +)
+                </label>
+                <input
+                  type="text"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="Ej: 5491122334455"
+                  className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white font-mono focus:outline-none focus:border-violet-500"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Los clientes que toquen &ldquo;Consultar por WhatsApp&rdquo;
+                  en tu catálogo te escribirán directo a este número.
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2.5 p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={catalogEnabled}
+                  onChange={(e) => setCatalogEnabled(e.target.checked)}
+                  className="rounded border-slate-700 bg-slate-900"
+                />
+                <span>
+                  Catálogo público <strong>activo</strong> (desmarcalo si querés
+                  pausarlo temporalmente)
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl text-sm text-slate-300 hover:bg-slate-800"
+                >
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-white font-semibold text-sm"
+                >
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Guardar configuración
                 </button>
               </div>
             </form>

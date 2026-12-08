@@ -66,6 +66,8 @@ export interface StoreConfig {
   id: number;
   cotizacion_usd: number;
   margen_default: number;
+  whatsapp_numero?: string | null;
+  catalogo_publico?: boolean;
   updated_by?: string | null;
   updated_at?: string;
 }
@@ -128,4 +130,108 @@ export interface LiveDollarRates {
   blue: DollarQuote | null;
   fetchedAt: string;
   source: "dolarapi" | "bluelytics";
+}
+
+export interface CartItem {
+  product: Product;
+  cantidad: number;
+  precio_unitario: number;
+}
+
+export interface PublicCatalogProduct {
+  id: string;
+  sku: string | null;
+  nombre: string;
+  marca: string | null;
+  categoria: string;
+  estado: ProductCondition;
+  stock: number;
+  moneda?: ProductCurrency | null;
+  precio_venta: number;
+  precio_venta_usd?: number | null;
+  notas: string | null;
+  imagen_url: string | null;
+}
+
+export type RepairStatus =
+  | "Ingresado"
+  | "En revisión"
+  | "Esperando repuesto"
+  | "Listo"
+  | "Entregado"
+  | "Cancelado";
+
+export const REPAIR_STATUSES: RepairStatus[] = [
+  "Ingresado",
+  "En revisión",
+  "Esperando repuesto",
+  "Listo",
+  "Entregado",
+  "Cancelado",
+];
+
+export interface RepairPart {
+  producto_id: string | null;
+  nombre: string;
+  sku: string | null;
+  cantidad: number;
+  precio_costo: number;
+  precio_venta: number;
+}
+
+export interface RepairOrder {
+  id: string;
+  numero: number;
+  cliente: string;
+  telefono: string | null;
+  equipo: string;
+  falla: string;
+  diagnostico: string | null;
+  estado: RepairStatus;
+  mano_obra: number;
+  repuestos_json: RepairPart[];
+  total_repuestos: number;
+  total: number;
+  senia: number;
+  medio_pago: PaymentMethod;
+  pagado: boolean;
+  usuario: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ExpenseCategory =
+  | "Mercadería"
+  | "Envíos"
+  | "Alquiler / Servicios"
+  | "Insumos / Taller"
+  | "Publicidad"
+  | "Impuestos"
+  | "Sueldos / Retiros"
+  | "Operativo"
+  | "Otros";
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  "Mercadería",
+  "Envíos",
+  "Alquiler / Servicios",
+  "Insumos / Taller",
+  "Publicidad",
+  "Impuestos",
+  "Sueldos / Retiros",
+  "Operativo",
+  "Otros",
+];
+
+export interface Expense {
+  id: string;
+  concepto: string;
+  categoria: ExpenseCategory;
+  monto: number;
+  medio_pago: PaymentMethod;
+  proveedor: string | null;
+  notas: string | null;
+  usuario: string | null;
+  fecha: string;
+  created_at: string;
 }

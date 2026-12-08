@@ -25,6 +25,11 @@ import {
   Image as ImageIcon,
   X,
   Database,
+  Wrench,
+  Wallet,
+  Store,
+  ClipboardList,
+  ShoppingBag,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
 import {
@@ -37,6 +42,7 @@ import {
   UserRole,
   SaleInput,
   LiveDollarRates,
+  CartItem,
 } from "@/types/inventory";
 import {
   formatCurrency,
@@ -54,6 +60,10 @@ import SalesModal from "./SalesModal";
 import ShareProductModal from "./ShareProductModal";
 import BarcodeScannerModal from "./BarcodeScannerModal";
 import ImportModal from "./ImportModal";
+import CartModal, { CartCheckoutPayload } from "./CartModal";
+import RepairsModal from "./RepairsModal";
+import CashflowModal from "./CashflowModal";
+import RestockModal from "./RestockModal";
 
 interface InventoryAppProps {
   userName: string;
@@ -116,6 +126,11 @@ export default function InventoryApp({
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isUsersOpen, setIsUsersOpen] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isRepairsOpen, setIsRepairsOpen] = useState(false);
+  const [isCashflowOpen, setIsCashflowOpen] = useState(false);
+  const [isRestockOpen, setIsRestockOpen] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   const [scannerConfig, setScannerConfig] = useState<{
     title: string;
@@ -143,6 +158,12 @@ export default function InventoryApp({
         id: data.id,
         cotizacion_usd: Number(data.cotizacion_usd) || 1200,
         margen_default: Number(data.margen_default) || 35,
+        whatsapp_numero:
+          typeof data.whatsapp_numero === "string" ? data.whatsapp_numero : null,
+        catalogo_publico:
+          typeof data.catalogo_publico === "boolean"
+            ? data.catalogo_publico
+            : true,
         updated_by: data.updated_by,
         updated_at: data.updated_at,
       });
@@ -709,6 +730,154 @@ export default function InventoryApp({
     await supabase.auth.signOut();
   };
 
+  const cartTotalUnits = useMemo(
+    () => cartItems.reduce((acc, i) => acc + i.cantidad, 0),
+    [cartItems]
+  );
+
+  const handleAddToCart = (product: Product) => {
+    if (product.stock <= 0) return;
+    setCartItems((prev) => {
+      const idx = prev.findIndex((i) => i.product.id === product.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = {
+          ...next[idx],
+          product,
+          cantidad: Math.min(product.stock, next[idx].cantidad + 1),
+        };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          product,
+          cantidad: 1,
+          precio_unitario: Number(product.precio_venta) || 0,
+        },
+      ];
+    });
+  };
+
+  const handleUpdateCartItem = (
+    productId: string,
+    patch: { cantidad?: number; precio_unitario?: number }
+  ) => {
+    setCartItems((prev) =>
+      prev.map((item) =>
+        item.product.id === productId ? { ...item, ...patch } : item
+      )
+    );
+  };
+
+  const handleRemoveCartItem = (productId: string) => {
+    setCartItems((prev) => prev.filter((i) => i.product.id !== productId));
+  };
+
+  const handleConfirmCartCheckout = async (payload: CartCheckoutPayload) => {
+    const { items, adjustmentPercent, medioPago, cliente, notas } = payload;
+    const factor = 1 + adjustmentPercent / 100;
+    const supabase = getSupabaseClient();
+
+    for (const item of items) {
+      const { product, cantidad, precio_unitario } = item;
+      const adjustedUnitPrice = Math.max(
+        0,
+        Math.round(precio_unitario * factor)
+      );
+      const costoUnit = Number(product.precio_costo) || 0;
+      const totalVenta = cantidad * adjustedUnitPrice;
+      const gananciaNeta = (adjustedUnitPrice - costoUnit) * cantidad;
+
+      const noteParts: string[] = [];
+      if (adjustmentPercent !== 0) {
+        noteParts.push(
+          `${adjustmentPercent < 0 ? "Desc." : "Rec."} ${
+            adjustmentPercent > 0 ? "+" : ""
+          }${adjustmentPercent}%`
+        );
+      }
+      if (notas) noteParts.push(notas);
+
+      const { error: saleErr } = await supabase.from("ventas").insert({
+        producto_id: product.id,
+        producto_nombre: product.nombre,
+        producto_sku: product.sku,
+        cantidad,
+        precio_costo_unitario: costoUnit,
+        precio_venta_unitario: adjustedUnitPrice,
+        total_venta: totalVenta,
+        ganancia_neta: gananciaNeta,
+        medio_pago: medioPago,
+        cliente: cliente || null,
+        notas: noteParts.join(" · ") || null,
+        usuario: userName,
+      });
+
+      if (saleErr) {
+        if (isMissingSchemaError(saleErr)) {
+          setMigrationPending(true);
+          throw new Error(
+            "Falta ejecutar supabase/migration_v2.sql en Supabase para registrar ventas."
+          );
+        }
+        throw new Error(saleErr.message);
+      }
+
+      const nextStock = Math.max(0, product.stock - cantidad);
+      const { error: stockErr } = await supabase
+        .from("productos")
+        .update({ stock: nextStock })
+        .eq("id", product.id);
+      if (stockErr) {
+        throw new Error(stockErr.message);
+      }
+
+      const motivoParts = [`Venta carrito (${medioPago})`];
+      if (cliente) motivoParts.push(`Cliente: ${cliente}`);
+      await insertMovementSafe({
+        producto_id: product.id,
+        tipo: "salida",
+        cantidad,
+        stock_anterior: product.stock,
+        stock_nuevo: nextStock,
+        motivo: motivoParts.join(" · "),
+      });
+    }
+
+    await fetchProducts();
+  };
+
+  const handleUpdateStoreSettings = async (settings: {
+    whatsapp_numero: string | null;
+    catalogo_publico: boolean;
+  }) => {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from("configuracion")
+      .update({
+        whatsapp_numero: settings.whatsapp_numero,
+        catalogo_publico: settings.catalogo_publico,
+        updated_by: userName,
+      })
+      .eq("id", 1);
+
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        throw new Error(
+          "Falta ejecutar supabase/migration_v3.sql en Supabase para guardar la configuración del catálogo y WhatsApp."
+        );
+      }
+      throw new Error(error.message);
+    }
+
+    setConfig((prev) => ({
+      ...prev,
+      whatsapp_numero: settings.whatsapp_numero,
+      catalogo_publico: settings.catalogo_publico,
+    }));
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       {/* Header */}
@@ -749,8 +918,8 @@ export default function InventoryApp({
               {isAdmin && (
                 <button
                   onClick={() => setIsPricingOpen(true)}
-                  title="Cotización USD y actualización masiva de precios"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition-colors whitespace-nowrap"
+                  title="Cotización USD, ajuste masivo y catálogo público"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-medium text-emerald-300 transition-colors whitespace-nowrap"
                 >
                   <span className="text-[10px] font-bold tracking-wide text-emerald-400/80">
                     USD
@@ -762,33 +931,81 @@ export default function InventoryApp({
               )}
 
               <button
+                onClick={() => setIsCartOpen(true)}
+                title="Carrito multi-producto y presupuestos"
+                className={`relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap ${
+                  cartTotalUnits > 0
+                    ? "bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/40 text-sky-200"
+                    : "bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-200"
+                }`}
+              >
+                <ShoppingBag className="w-4 h-4 text-sky-400" />
+                <span className="hidden xl:inline">Carrito</span>
+                {cartTotalUnits > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold leading-none">
+                    {cartTotalUnits}
+                  </span>
+                )}
+              </button>
+
+              <button
                 onClick={() => setIsSalesOpen(true)}
                 title="Ventas y reporte de ganancias"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
               >
                 <Receipt className="w-4 h-4 text-emerald-400" />
-                <span className="hidden md:inline">Ventas</span>
+                <span className="hidden xl:inline">Ventas</span>
               </button>
+
+              <button
+                onClick={() => setIsRepairsOpen(true)}
+                title="Servicio Técnico y Reparaciones"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+              >
+                <Wrench className="w-4 h-4 text-amber-400" />
+                <span className="hidden xl:inline">Taller</span>
+              </button>
+
+              {isAdmin && (
+                <button
+                  onClick={() => setIsCashflowOpen(true)}
+                  title="Caja, gastos y resultado neto real"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+                >
+                  <Wallet className="w-4 h-4 text-emerald-400" />
+                  <span className="hidden xl:inline">Caja</span>
+                </button>
+              )}
 
               <button
                 onClick={() => setIsMovementsOpen(true)}
                 title="Historial de movimientos de stock"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
               >
                 <History className="w-4 h-4 text-sky-400" />
-                <span className="hidden md:inline">Historial</span>
+                <span className="hidden xl:inline">Historial</span>
               </button>
 
               {isAdmin && (
                 <button
                   onClick={() => setIsUsersOpen(true)}
                   title="Gestión de usuarios y roles"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 transition-colors whitespace-nowrap"
                 >
                   <Users className="w-4 h-4 text-violet-400" />
-                  <span className="hidden md:inline">Usuarios</span>
+                  <span className="hidden xl:inline">Usuarios</span>
                 </button>
               )}
+
+              <a
+                href="/catalogo"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir catálogo público"
+                className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-sky-400 hover:text-sky-300 transition-colors"
+              >
+                <Store className="w-4 h-4" />
+              </a>
 
               <button
                 onClick={handleSignOut}
@@ -831,12 +1048,47 @@ export default function InventoryApp({
             )}
 
             <button
+              onClick={() => setIsCartOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium whitespace-nowrap shrink-0 ${
+                cartTotalUnits > 0
+                  ? "bg-sky-500/15 border-sky-500/40 text-sky-200"
+                  : "bg-slate-900 active:bg-slate-800 border-slate-800 text-slate-200"
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-sky-400" />
+              Carrito
+              {cartTotalUnits > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold leading-none">
+                  {cartTotalUnits}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setIsSalesOpen(true)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
             >
               <Receipt className="w-3.5 h-3.5 text-emerald-400" />
               Ventas
             </button>
+
+            <button
+              onClick={() => setIsRepairsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
+            >
+              <Wrench className="w-3.5 h-3.5 text-amber-400" />
+              Taller
+            </button>
+
+            {isAdmin && (
+              <button
+                onClick={() => setIsCashflowOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0"
+              >
+                <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                Caja
+              </button>
+            )}
 
             <button
               onClick={() => setIsMovementsOpen(true)}
@@ -855,6 +1107,16 @@ export default function InventoryApp({
                 Usuarios
               </button>
             )}
+
+            <a
+              href="/catalogo"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 active:bg-slate-800 border border-slate-800 text-xs font-medium text-sky-300 whitespace-nowrap shrink-0"
+            >
+              <Store className="w-3.5 h-3.5" />
+              Catálogo
+            </a>
           </div>
         </div>
       </header>
@@ -1053,16 +1315,32 @@ export default function InventoryApp({
               <span>Alertas de Stock</span>
               <AlertTriangle className="w-4 h-4 text-amber-400" />
             </div>
-            <p
-              className={`text-2xl font-bold ${
-                stats.lowStockCount > 0 ? "text-amber-400" : "text-white"
-              }`}
-            >
-              {stats.lowStockCount}
-            </p>
-            <p className="text-xs text-slate-400 mt-1">
-              Bajo mínimo o sin stock
-            </p>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p
+                  className={`text-2xl font-bold ${
+                    stats.lowStockCount > 0 ? "text-amber-400" : "text-white"
+                  }`}
+                >
+                  {stats.lowStockCount}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Bajo mínimo o sin stock
+                </p>
+              </div>
+              {isAdmin && stats.lowStockCount > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsRestockOpen(true);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-300 shrink-0 transition-colors"
+                >
+                  Reponer
+                </button>
+              )}
+            </div>
           </div>
         </section>
 
@@ -1170,6 +1448,16 @@ export default function InventoryApp({
 
             {isAdmin && (
               <button
+                onClick={() => setIsRestockOpen(true)}
+                title="Lista de reposición por proveedor"
+                className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 transition-colors"
+              >
+                <ClipboardList className="w-4 h-4" />
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
                 onClick={() => setIsImportOpen(true)}
                 title="Importar productos desde CSV / Excel"
                 className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-sky-400 transition-colors"
@@ -1210,8 +1498,192 @@ export default function InventoryApp({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <>
+              {/* Vista de tarjetas optimizada para celular */}
+              <div className="md:hidden divide-y divide-slate-800/80">
+                {filteredProducts.map((p) => {
+                  const isOut = p.stock === 0;
+                  const isLow = p.stock > 0 && p.stock <= p.stock_minimo;
+                  const margin = calcMarginPercent(
+                    Number(p.precio_costo),
+                    Number(p.precio_venta)
+                  );
+
+                  return (
+                    <div key={p.id} className="p-4 space-y-3">
+                      <div className="flex items-start gap-3">
+                        {p.imagen_url ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({
+                                url: p.imagen_url!,
+                                name: p.nombre,
+                              })
+                            }
+                            className="w-14 h-14 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 shrink-0"
+                          >
+                            <img
+                              src={p.imagen_url}
+                              alt={p.nombre}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <div className="w-14 h-14 rounded-xl border border-slate-800 bg-slate-950/70 flex items-center justify-center shrink-0">
+                            <ImageIcon className="w-5 h-5 text-slate-700" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-semibold text-white leading-snug">
+                            {p.nombre}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-medium ${
+                                p.estado === "Nuevo"
+                                  ? "bg-sky-500/15 text-sky-300"
+                                  : p.estado === "Usado"
+                                  ? "bg-amber-500/15 text-amber-300"
+                                  : "bg-purple-500/15 text-purple-300"
+                              }`}
+                            >
+                              {p.estado}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {p.categoria}
+                            </span>
+                            {p.marca && (
+                              <span className="text-[11px] text-slate-500">
+                                · {p.marca}
+                              </span>
+                            )}
+                          </div>
+                          {(p.sku || p.ubicacion) && (
+                            <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                              {p.sku && (
+                                <span className="font-mono">{p.sku}</span>
+                              )}
+                              {p.sku && p.ubicacion ? " · " : ""}
+                              {p.ubicacion}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-end justify-between gap-2 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-2.5">
+                        <div>
+                          <div className="text-lg font-bold text-white font-mono leading-tight">
+                            {formatCurrency(Number(p.precio_venta))}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            {p.moneda === "USD" &&
+                              p.precio_venta_usd != null && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-[10px] font-mono text-emerald-300">
+                                  {formatUsd(Number(p.precio_venta_usd))}
+                                </span>
+                              )}
+                            {isAdmin && (
+                              <span className="text-[11px] text-slate-400 font-mono">
+                                Costo {formatCurrency(Number(p.precio_costo))}{" "}
+                                <span className="text-emerald-400">
+                                  (+{margin}%)
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          {isAdmin ? (
+                            <button
+                              onClick={() => setAdjustingProduct(p)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                                isOut
+                                  ? "bg-red-500/15 border-red-500/40 text-red-300"
+                                  : isLow
+                                  ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                              }`}
+                            >
+                              Stock: {p.stock}
+                              <ArrowUpDown className="w-3 h-3 opacity-70" />
+                            </button>
+                          ) : (
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                                isOut
+                                  ? "bg-red-500/15 border-red-500/40 text-red-300"
+                                  : isLow
+                                  ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                              }`}
+                            >
+                              Stock: {p.stock}
+                            </span>
+                          )}
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            Mín: {p.stock_minimo}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => setSellingProduct(p)}
+                          disabled={isOut}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-emerald-500/15 active:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-semibold text-xs disabled:opacity-35"
+                        >
+                          <ShoppingCart className="w-3.5 h-3.5" />
+                          Vender
+                        </button>
+                        <button
+                          onClick={() => handleAddToCart(p)}
+                          disabled={isOut}
+                          title="Sumar al carrito"
+                          className="inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl bg-sky-500/15 active:bg-sky-500/25 border border-sky-500/30 text-sky-300 font-medium text-xs disabled:opacity-35"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          +
+                        </button>
+                        <button
+                          onClick={() => setSharingProduct(p)}
+                          title="Compartir WhatsApp / IG"
+                          className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-sky-400"
+                        >
+                          <Share2 className="w-4 h-4" />
+                        </button>
+                        {isAdmin && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setEditingProduct(p);
+                                setIsProductModalOpen(true);
+                              }}
+                              title="Editar"
+                              className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteProduct(p)}
+                              title="Eliminar"
+                              className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-red-400"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Vista de tabla para tablet y escritorio */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-800 bg-slate-900/90 text-[11px] uppercase tracking-wider text-slate-400">
                     <th className="py-3.5 px-4">Producto</th>
@@ -1380,16 +1852,28 @@ export default function InventoryApp({
                               title={
                                 isOut
                                   ? "Sin stock disponible"
-                                  : "Registrar venta"
+                                  : "Venta rápida (1 producto)"
                               }
                               className="p-2 rounded-lg text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                             >
                               <ShoppingCart className="w-4 h-4" />
                             </button>
                             <button
+                              onClick={() => handleAddToCart(p)}
+                              disabled={isOut}
+                              title={
+                                isOut
+                                  ? "Sin stock disponible"
+                                  : "Sumar al carrito / presupuesto"
+                              }
+                              className="p-2 rounded-lg text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            >
+                              <ShoppingBag className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => setSharingProduct(p)}
                               title="Compartir por WhatsApp / IG"
-                              className="p-2 rounded-lg text-sky-400 hover:text-sky-300 hover:bg-sky-500/10 transition-colors"
+                              className="p-2 rounded-lg text-slate-300 hover:text-sky-300 hover:bg-sky-500/10 transition-colors"
                             >
                               <Share2 className="w-4 h-4" />
                             </button>
@@ -1421,7 +1905,8 @@ export default function InventoryApp({
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </section>
       </main>
@@ -1517,6 +2002,46 @@ export default function InventoryApp({
           products={products}
           onUpdateConfig={handleUpdateConfig}
           onBulkUpdatePrices={handleBulkUpdatePrices}
+          onUpdateStoreSettings={handleUpdateStoreSettings}
+        />
+      )}
+
+      <CartModal
+        isOpen={isCartOpen}
+        isAdmin={isAdmin}
+        userName={userName}
+        products={products}
+        items={cartItems}
+        onClose={() => setIsCartOpen(false)}
+        onAddItem={handleAddToCart}
+        onUpdateItem={handleUpdateCartItem}
+        onRemoveItem={handleRemoveCartItem}
+        onClearCart={() => setCartItems([])}
+        onConfirmCheckout={handleConfirmCartCheckout}
+      />
+
+      <RepairsModal
+        isOpen={isRepairsOpen}
+        isAdmin={isAdmin}
+        userName={userName}
+        products={products}
+        onClose={() => setIsRepairsOpen(false)}
+        onStockChanged={fetchProducts}
+      />
+
+      {isAdmin && (
+        <CashflowModal
+          isOpen={isCashflowOpen}
+          userName={userName}
+          onClose={() => setIsCashflowOpen(false)}
+        />
+      )}
+
+      {isAdmin && (
+        <RestockModal
+          isOpen={isRestockOpen}
+          products={products}
+          onClose={() => setIsRestockOpen(false)}
         />
       )}
 
